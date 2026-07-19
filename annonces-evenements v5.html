@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OPS BROADCAST — Annonces d'événements</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Inter:wght@400;500;600&family=Bebas+Neue&family=Orbitron:wght@500;700;900&family=Audiowide&family=Space+Mono&family=IBM+Plex+Mono:wght@400;600&family=Inconsolata:wght@400;700&family=Oswald:wght@400;600&family=Rajdhani:wght@500;700&family=Exo+2:wght@400;700&family=Michroma&family=Saira+Condensed:wght@400;700&family=Black+Ops+One&family=Teko:wght@500;700&family=Roboto:wght@400;700&family=Open+Sans:wght@400;700&family=EB+Garamond:wght@400;700&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{
+  --bg:#0B0F14; --panel:#121821; --panel2:#0E141C; --line:#1E2A38;
+  --acc:#46D7E8; --acc2:#F2A33C; --txt:#D8E2EC; --mut:#7A8AA0;
+  --danger:#E86A5B; --ok:#5BE8A0;
+  --ui-display:'Chakra Petch','Inter',sans-serif;
+  --ui-body:'Inter',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--txt);font-family:var(--ui-body);font-size:13px;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:999;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.015) 0 1px,transparent 1px 3px);}
+button,input,select,textarea{font-family:inherit;font-size:13px;color:var(--txt)}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:6px 8px;width:100%}
+input:focus,select:focus,textarea:focus{outline:1px solid var(--acc);border-color:var(--acc)}
+input[type=color]{padding:2px;height:30px;cursor:pointer}
+input[type=range]{padding:0;accent-color:var(--acc)}
+input[type=checkbox]{width:auto;accent-color:var(--acc);cursor:pointer}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:7px 10px;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--acc);color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#06222a;font-weight:600;font-family:var(--ui-display)}
+button.primary:hover{filter:brightness(1.12);color:#06222a}
+button.warn{border-color:var(--danger);color:var(--danger)}
+label{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:8px 0 3px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.hr{border-top:1px solid var(--line);margin:12px 0}
+
+/* ===== Layout ===== */
+#app{display:grid;grid-template-columns:280px 1fr 300px;grid-template-rows:52px 1fr;height:100vh;height:100dvh}
+header{grid-column:1/4;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header .brand{font-family:var(--ui-display);font-weight:700;letter-spacing:.12em;font-size:15px;color:var(--acc)}
+header .brand small{color:var(--mut);font-weight:400;letter-spacing:.08em;margin-left:8px;font-size:10px}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tabs button{border:1px solid var(--line);background:transparent;padding:7px 14px;font-family:var(--ui-display);letter-spacing:.05em;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.tabs button.active{background:var(--acc);color:#06222a;border-color:var(--acc);font-weight:600}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px}
+#props{background:var(--panel);border-left:1px solid var(--line);border-right:none;overflow-y:auto;padding:14px}
+main{overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:32px;background:
+  radial-gradient(ellipse at 50% -10%,rgba(70,215,232,.06),transparent 60%),var(--bg)}
+.panel-title{font-family:var(--ui-display);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);
+  border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.panel-title::before{content:"";width:6px;height:6px;background:var(--acc);clip-path:polygon(0 0,100% 0,100% 100%)}
+.section{margin-bottom:18px}
+.mini{font-size:11px;color:var(--mut)}
+.toggle-line{display:flex;align-items:center;gap:8px;margin:6px 0}
+.toggle-line label{margin:0;flex:1;cursor:pointer}
+.zoombar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;
+  background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:5px 10px;z-index:50}
+
+/* ===== Documents (base) ===== */
+.doc{position:relative;background:#fff;color:#111;box-shadow:0 12px 48px rgba(0,0,0,.55);transform-origin:top center;flex-shrink:0}
+.doc *{box-sizing:border-box}
+#posterDoc{overflow:hidden}
+.pelem{position:absolute;cursor:move;user-select:none;-webkit-user-select:none;touch-action:none}
+.pelem.selected{outline:1.5px dashed var(--acc);outline-offset:2px}
+.pelem .rsz{position:absolute;right:-6px;bottom:-6px;width:12px;height:12px;background:var(--acc);border:1px solid #fff;
+  cursor:nwse-resize;display:none;border-radius:2px}
+.pelem.selected .rsz{display:block}
+.pelem img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.ptxt{white-space:pre-wrap;line-height:1.1}
+
+/* thèmes note & formulaire */
+.doc.t-militaire{background:#E8E3D0;color:#1C1E14;font-family:var(--fb)}
+.doc.t-militaire .dhead{border:3px double #1C1E14;padding:14px 18px;text-transform:uppercase;letter-spacing:.1em}
+.doc.t-militaire .dsec h3{background:#1C1E14;color:#E8E3D0;padding:4px 10px;text-transform:uppercase;letter-spacing:.12em;font-size:13px}
+.doc.t-militaire .dstamp{border:2px solid var(--p);color:var(--p);transform:rotate(-7deg)}
+.doc.t-epure{background:#FFFFFF;color:#222;font-family:var(--fb)}
+.doc.t-epure .dhead{border-bottom:1px solid #ddd;padding:0 0 16px}
+.doc.t-epure .dsec h3{color:var(--p);font-size:12px;text-transform:uppercase;letter-spacing:.18em;border-bottom:1px solid #eee;padding-bottom:4px}
+.doc.t-artistic{background:linear-gradient(150deg,var(--p),var(--s));color:#fff;font-family:var(--fb)}
+.doc.t-artistic .dcard{background:rgba(255,255,255,.12);backdrop-filter:blur(2px);border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:16px}
+.doc.t-artistic .dsec h3{font-size:14px;letter-spacing:.08em;text-transform:uppercase;opacity:.9}
+.doc.t-holo{background:#070C16;color:var(--p);font-family:var(--fb);
+  background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+  background-size:24px 24px}
+.doc.t-holo .dhead{border:1px solid var(--p);padding:14px 18px;box-shadow:0 0 18px color-mix(in srgb,var(--p) 35%,transparent) inset}
+.doc.t-holo .dsec h3{color:var(--s);text-transform:uppercase;letter-spacing:.2em;font-size:12px;border-bottom:1px dashed var(--s);padding-bottom:4px}
+.doc .dhead h1{font-family:var(--ft);font-size:34px;line-height:1.05}
+.doc .dsec{margin-top:20px}
+.doc .dsec p{margin-top:8px;line-height:1.5;white-space:pre-wrap;font-size:13.5px}
+.doc .dlogo{object-fit:contain}
+
+/* formulaire */
+.doc .ffield{margin-top:16px}
+.doc .ffield .flab{font-size:11px;text-transform:uppercase;letter-spacing:.1em;opacity:.75}
+.doc .ffield .fline{border-bottom:1px solid currentColor;height:26px;opacity:.85}
+.doc .ffield .fbox{border:1px solid currentColor;height:64px;opacity:.85}
+.doc .fmeta{font-family:var(--ft);font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+
+/* participants */
+table.parts{width:100%;border-collapse:collapse;font-size:12px}
+table.parts th,table.parts td{border:1px solid var(--line);padding:4px 6px;text-align:left}
+table.parts th{color:var(--mut);font-weight:500;text-transform:uppercase;font-size:10px;letter-spacing:.06em}
+table.parts input{border:none;background:transparent;padding:2px}
+.elem-list{display:flex;flex-direction:column;gap:4px}
+.elem-list button{text-align:left;font-size:12px;display:flex;justify-content:space-between}
+.elem-list button.sel{border-color:var(--acc);color:var(--acc)}
+.hidden{display:none!important}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== Mobile ===== */
+.mob-only{display:none}
+#drawerBg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:59;display:none}
+#drawerBg.show{display:block}
+@media (max-width:900px){
+  #app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  header{grid-column:1;flex-wrap:wrap;height:auto;padding:8px 10px;gap:6px}
+  header .brand{font-size:13px}
+  header .brand small{display:none}
+  .tabs{margin-left:0;width:100%;justify-content:space-between}
+  .tabs button{flex:1;padding:10px 2px;font-size:12px;letter-spacing:.02em}
+  aside,#props{position:fixed;top:0;bottom:0;width:min(330px,86vw);z-index:60;
+    transition:transform .25s ease;overflow-y:auto;padding-bottom:90px;border:none}
+  #sidebar{left:0;transform:translateX(-105%);box-shadow:8px 0 30px rgba(0,0,0,.55);border-right:1px solid var(--line)}
+  #props{right:0;left:auto;transform:translateX(105%);box-shadow:-8px 0 30px rgba(0,0,0,.55);border-left:1px solid var(--line)}
+  #sidebar.open,#props.open{transform:translateX(0)}
+  main{padding:12px;grid-column:1}
+  .mob-only{display:inline-block}
+  input,select,textarea,button{font-size:16px}
+  label{font-size:12px}
+  .zoombar{bottom:calc(10px + env(safe-area-inset-bottom));max-width:96vw}
+}
+@media (pointer:coarse){
+  .rsz{width:18px;height:18px;right:-9px;bottom:-9px}
+  .rsz::before{content:"";position:absolute;inset:-14px}
+  button{min-height:40px}
+  table.parts td button,[data-hx]{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+  input[type=range]{height:32px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="brand">OPS&nbsp;BROADCAST<small>ANNONCES D'ÉVÉNEMENTS // GUILDE</small></div>
+  <div class="tabs">
+    <button data-tab="poster" class="active">AFFICHE</button>
+    <button data-tab="note">INSTRUCTIONS</button>
+    <button data-tab="form">FORMULAIRE</button>
+    <button data-tab="parts">INSCRITS</button>
+  </div>
+</header>
+
+<!-- ======= SIDEBAR GAUCHE : style global, logo, export, templates ======= -->
+<aside id="sidebar">
+  <div class="section">
+    <div class="panel-title">Événement</div>
+    <label>Nom de l'événement</label><input id="mEvent" value="OPÉRATION BLACKOUT">
+    <label>Type</label><input id="mType" value="Raid" placeholder="Raid, Heist, Course, Exploration…">
+    <label>Guilde / Faction</label><input id="mGuild" value="">
+  </div>
+
+  <div class="section">
+    <div class="panel-title">Style global</div>
+    <div class="toggle-line"><input type="checkbox" id="gsOn" checked><label for="gsOn">Appliquer le style global</label></div>
+    <div id="gsPanel">
+      <label>Thème</label>
+      <select id="gsTheme">
+        <option value="holo">Holo / Sci-fi</option>
+        <option value="militaire">Militaire</option>
+        <option value="epure">Épuré</option>
+        <option value="artistic">Artistic</option>
+      </select>
+      <div class="row">
+        <div><label>Primaire</label><input type="color" id="gsP" value="#46D7E8"></div>
+        <div><label>Secondaire</label><input type="color" id="gsS" value="#F2A33C"></div>
+      </div>
+      <label>Police des titres</label><select id="gsFT"></select>
+      <label>Police du corps</label><select id="gsFB"></select>
+    </div>
+    <p class="mini" id="gsOffMsg" class="hidden" style="display:none;margin-top:6px">Style global désactivé : chaque document a son propre style (panneau de droite).</p>
+  </div>
+
+  <div class="section">
+    <div class="panel-title">Polices custom</div>
+    <input type="file" id="fontUp" accept=".ttf,.otf,.woff,.woff2" multiple>
+    <p class="mini" style="margin-top:4px">.ttf / .otf / .woff — ajoutées à toutes les listes.</p>
+  </div>
+
+  <div class="section">
+    <div class="panel-title">Logo guilde</div>
+    <input type="file" id="logoUp" accept="image/*">
+    <div id="logoOpts" class="hidden">
+      <label>Taille (<span id="logoSize_v">90</span> px)</label><input type="range" id="logoSize" min="30" max="300" value="90">
+      <label>Position (note & formulaire)</label>
+      <select id="logoPos"><option value="right">En-tête droite</option><option value="left">En-tête gauche</option><option value="center">Centré au-dessus</option></select>
+      <button class="warn" id="logoDel" style="margin-top:8px;width:100%">Retirer le logo</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="panel-title">Export</div>
+    <label>Résolution</label>
+    <select id="expDpi"><option value="96">96 dpi (écran)</option><option value="150">150 dpi</option><option value="300" selected>300 dpi (impression)</option></select>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="expPng">PNG</button>
+      <button class="primary" id="expPdf">PDF</button>
+    </div>
+    <button id="expAllPdf" style="margin-top:8px;width:100%">PDF complet (3 documents)</button>
+  </div>
+
+  <div class="section">
+    <div class="panel-title">Template JSON</div>
+    <div class="row">
+      <button id="tplSave">Sauvegarder</button>
+      <button id="tplLoadBtn">Charger</button>
+    </div>
+    <input type="file" id="tplLoad" accept=".json" class="hidden">
+    <p class="mini" style="margin-top:6px">Le fichier contient métadonnées, style, contenu et positions.</p>
+  </div>
+
+  <div class="section">
+    <div class="panel-title">Galerie de templates</div>
+    <select id="galSel">
+      <option value="assaut-militaire">Assaut militaire</option>
+      <option value="heist-neon">Heist néon</option>
+      <option value="course-nova">Course Nova</option>
+      <option value="exploration-epure">Exploration épurée</option>
+    </select>
+    <button id="galApply" style="width:100%;margin-top:8px">Appliquer ce style</button>
+    <p class="mini" style="margin-top:4px">Applique thème, couleurs, polices et fond d'affiche. Votre contenu est conservé.</p>
+  </div>
+
+  <div class="section">
+    <div class="panel-title">Historique</div>
+    <button id="histArch" style="width:100%">Archiver l'événement actuel</button>
+    <div class="elem-list" id="histList" style="margin-top:8px"></div>
+    <p class="mini" style="margin-top:4px">Conservé dans le navigateur si possible, sinon le temps de la session.</p>
+  </div>
+</aside>
+
+<!-- ======= ZONE CENTRALE ======= -->
+<main id="stage">
+  <div id="posterDoc" class="doc"></div>
+  <div id="noteDoc" class="doc hidden"></div>
+  <div id="formDoc" class="doc hidden"></div>
+  <div id="partsView" class="hidden" style="width:100%;max-width:900px;background:var(--panel);border:1px solid var(--line);padding:18px">
+    <div class="panel-title">Inscriptions collectées</div>
+    <p class="mini" id="partsCount" style="margin-bottom:10px"></p>
+    <table class="parts" id="partsTable">
+      <thead><tr><th>Nom</th><th>Pseudo ingame</th><th>Rôle</th><th>Vaisseau</th><th>Commentaires</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="row" style="margin-top:12px;max-width:420px">
+      <button id="partAdd">+ Ajouter</button>
+      <button id="partCsv">Export CSV</button>
+      <button id="partJson">Export JSON</button>
+    </div>
+  </div>
+</main>
+
+<!-- ======= PANNEAU DROIT : propriétés contextuelles ======= -->
+<aside id="props"></aside>
+</div>
+
+<div id="drawerBg"></div>
+<div class="zoombar">
+  <button id="mobLeft" class="mob-only">☰ Réglages</button>
+  <button id="zoomOut">−</button><span id="zoomVal" class="mini" style="width:44px;text-align:center">70%</span><button id="zoomIn">+</button>
+  <button id="mobRight" class="mob-only">Propriétés ⚙</button>
+</div>
+<script>
+/* ================= ÉTAT ================= */
+const FONTS = [
+ 'Arial','Helvetica','Verdana','Georgia','Times New Roman','EB Garamond','Playfair Display',
+ 'Roboto','Inter','Open Sans','Oswald','Rajdhani','Exo 2','Saira Condensed','Teko',
+ 'Courier New','Space Mono','IBM Plex Mono','Inconsolata',
+ 'Bebas Neue','Orbitron','Audiowide','Michroma','Black Ops One','Chakra Petch'
+];
+const S = {
+  meta:{event:'OPÉRATION BLACKOUT', type:'Raid', guild:''},
+  global:{on:true, theme:'holo', p:'#46D7E8', s:'#F2A33C', ft:'Orbitron', fb:'Rajdhani'},
+  perDoc:{ note:{theme:'holo',p:'#46D7E8',s:'#F2A33C',ft:'Orbitron',fb:'Rajdhani'},
+           form:{theme:'holo',p:'#46D7E8',s:'#F2A33C',ft:'Orbitron',fb:'Rajdhani'} },
+  logo:{data:null,size:90,pos:'right'},
+  poster:{
+    w:800,h:1130,
+    bg:{c1:'#0A1220',c2:'#123047',angle:160,img:null,imgOp:100},
+    elements:[
+      {id:1,type:'text',x:60,y:120,w:680,h:150,txt:'OPÉRATION\nBLACKOUT',font:'Orbitron',size:64,color:'#46D7E8',bold:true,align:'center',render:'neon',rot:0,
+       fill:{data:null,rot:0,scale:100,op:100},fx:{borderW:0,borderC:'#ffffff',borderStyle:'solid',radius:0,shadow:0,sat:100,bri:100,con:100,sep:0,gray:0}},
+      {id:2,type:'text',x:100,y:320,w:600,h:60,txt:'BRIEFING VENDREDI — 21H00 // STANTON',font:'Rajdhani',size:24,color:'#F2A33C',bold:false,align:'center',render:'normal',rot:0,
+       fill:{data:null,rot:0,scale:100,op:100},fx:{borderW:0,borderC:'#ffffff',borderStyle:'solid',radius:0,shadow:0,sat:100,bri:100,con:100,sep:0,gray:0}}
+    ], nextId:3, sel:null
+  },
+  note:{
+    sections:[
+      {k:'obj', lab:'Objectifs', on:true, txt:'— Neutraliser la flotte hostile en orbite de Yela\n— Sécuriser la cargaison'},
+      {k:'plan',lab:'Planning / Timeline', on:true, txt:'20h45 — Rassemblement à Port Olisar\n21h00 — Départ en formation\n21h30 — Engagement'},
+      {k:'reg', lab:'Règles / Conditions', on:true, txt:'Discord obligatoire. Pas de tir ami. Suivre les ordres du FC.'},
+      {k:'mat', lab:'Matériel requis', on:true, txt:'Vaisseau de combat équipé, munitions complètes, medpens.'},
+      {k:'imp', lab:'Points importants', on:false, txt:''},
+      {k:'ctc', lab:'Contact / Infos', on:true, txt:'FC : —  //  Canal Discord : #operations'}
+    ],
+    showLogo:true, headGap:6
+  },
+  form:{
+    intro:'Complétez ce formulaire pour rejoindre l\'opération.',
+    fields:[
+      {k:'nom', lab:'Nom', on:true, box:false},
+      {k:'pseudo', lab:'Pseudo ingame', on:true, box:false},
+      {k:'role', lab:'Rôle', on:true, box:false},
+      {k:'ship', lab:'Vaisseau', on:true, box:false},
+      {k:'com', lab:'Commentaires', on:true, box:true}
+    ],
+    limit:'', qr:'', headGap:6
+  },
+  participants:[], zoom:.7, tab:'poster'
+};
+
+const $=q=>document.querySelector(q), $$=q=>document.querySelectorAll(q);
+const IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+  || (navigator.maxTouchPoints>1 && /Mac/i.test(navigator.platform||''));
+const isNarrow = ()=>window.innerWidth<900;
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ================= POLICES ================= */
+function fontOptions(selEl, val){
+  selEl.innerHTML = FONTS.map(f=>`<option ${f===val?'selected':''} style="font-family:'${f}'">${f}</option>`).join('');
+}
+fontOptions($('#gsFT'), S.global.ft); fontOptions($('#gsFB'), S.global.fb);
+$('#fontUp').addEventListener('change', async e=>{
+  for(const file of e.target.files){
+    const name = file.name.replace(/\.[^.]+$/,'').replace(/[^a-zA-Z0-9 _-]/g,'');
+    try{
+      const face = new FontFace(name, await file.arrayBuffer());
+      await face.load(); document.fonts.add(face);
+      if(!FONTS.includes(name)) FONTS.push(name);
+    }catch(err){ alert('Police non chargée : '+file.name); }
+  }
+  fontOptions($('#gsFT'), S.global.ft); fontOptions($('#gsFB'), S.global.fb);
+  renderProps(); renderAll();
+});
+
+/* ================= STYLE EFFECTIF ================= */
+function styleFor(doc){ return S.global.on ? S.global : S.perDoc[doc]; }
+
+/* ================= NOTE D'INSTRUCTION ================= */
+function renderNote(){
+  const st = styleFor('note'), el = $('#noteDoc');
+  el.className = 'doc t-'+st.theme + ($('#noteDoc').classList.contains('hidden')?' hidden':'');
+  el.style.cssText = `--p:${st.p};--s:${st.s};--ft:'${st.ft}';--fb:'${st.fb}';width:794px;min-height:1123px;padding:52px 56px`;
+  const logo = (S.logo.data && S.note.showLogo)
+    ? `<img class="dlogo" src="${S.logo.data}" style="height:${S.logo.size}px;${S.logo.pos==='center'?'display:block;margin:0 auto 16px':''}">` : '';
+  const head = `
+    <div class="dhead" style="display:flex;align-items:center;gap:20px;${S.logo.pos==='left'?'flex-direction:row':''}">
+      ${S.logo.pos==='left'?logo:''}
+      <div style="flex:1">
+        <div class="fmeta" style="font-family:var(--ft);margin-bottom:${S.note.headGap}px">${esc(S.meta.type)}${S.meta.guild?' // '+esc(S.meta.guild):''} — Note d'instruction</div>
+        <h1>${esc(S.meta.event)}</h1>
+      </div>
+      ${S.logo.pos!=='left'&&S.logo.pos!=='center'?logo:''}
+    </div>`;
+  const secs = S.note.sections.filter(s=>s.on).map(s=>
+    `<div class="dsec"><h3>${esc(s.lab)}</h3><p>${esc(s.txt)||'—'}</p></div>`).join('');
+  el.innerHTML = (S.logo.pos==='center'?logo:'') + head + secs +
+    (st.theme==='militaire' ? `<div class="dstamp" style="position:absolute;right:64px;bottom:64px;padding:6px 14px;font-family:var(--ft);font-size:15px;letter-spacing:.2em">DIFFUSION GUILDE</div>`:'');
+}
+
+/* ================= FORMULAIRE ================= */
+let qrCache = {url:null, data:null};
+function makeQR(url, cb){
+  if(qrCache.url===url){ cb(qrCache.data); return; }
+  const tmp = document.createElement('div'); tmp.style.cssText='position:fixed;left:-9999px';
+  document.body.appendChild(tmp);
+  try{
+    new QRCode(tmp,{text:url,width:120,height:120,colorDark:'#000',colorLight:'#fff'});
+    setTimeout(()=>{ const c=tmp.querySelector('canvas'); const d=c?c.toDataURL():null;
+      qrCache={url,data:d}; tmp.remove(); cb(d); },60);
+  }catch(e){ tmp.remove(); cb(null); }
+}
+function renderForm(){
+  const st = styleFor('form'), el = $('#formDoc');
+  el.className = 'doc t-'+st.theme + (el.classList.contains('hidden')?' hidden':'');
+  el.style.cssText = `--p:${st.p};--s:${st.s};--ft:'${st.ft}';--fb:'${st.fb}';width:794px;min-height:1123px;padding:52px 56px`;
+  const logo = S.logo.data ? `<img class="dlogo" src="${S.logo.data}" style="height:${S.logo.size}px">` : '';
+  const build = qrData => {
+    el.innerHTML = `
+      <div class="dhead" style="display:flex;align-items:center;gap:20px">
+        ${S.logo.pos==='left'?logo:''}
+        <div style="flex:1">
+          <div class="fmeta" style="font-family:var(--ft);margin-bottom:${S.form.headGap}px">${esc(S.meta.type)}${S.meta.guild?' // '+esc(S.meta.guild):''} — Formulaire d'inscription</div>
+          <h1>${esc(S.meta.event)}</h1>
+        </div>
+        ${S.logo.pos!=='left'?logo:''}
+      </div>
+      <p style="margin-top:18px;line-height:1.5">${esc(S.form.intro)}</p>
+      ${S.form.limit?`<p class="fmeta" style="margin-top:10px">Participants : limité à ${esc(S.form.limit)} places</p>`:''}
+      ${S.form.fields.filter(f=>f.on).map(f=>`
+        <div class="ffield"><div class="flab">${esc(f.lab)}</div><div class="${f.box?'fbox':'fline'}"></div></div>`).join('')}
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:40px">
+        <div class="ffield" style="flex:1;margin-right:40px;margin-top:0"><div class="flab">Signature</div><div class="fline"></div></div>
+        ${qrData?`<div style="text-align:center"><img src="${qrData}" style="width:96px;height:96px;border:4px solid #fff"><div class="fmeta" style="margin-top:4px;font-size:9px">Inscription en ligne</div></div>`:''}
+      </div>`;
+  };
+  if(S.form.qr) makeQR(S.form.qr, build); else build(null);
+}
+
+/* ================= AFFICHE : rendu ================= */
+function fillBg(e){ // image-remplissage transformée -> dataURL
+  if(!e.fill.data) return null;
+  if(e._fillCache && e._fillKey===JSON.stringify([e.fill.rot,e.fill.scale,e.fill.op,e.w,e.h])) return e._fillCache;
+  const img = e._fillImg; if(!img||!img.complete) return e.fill.data;
+  const c = document.createElement('canvas'); c.width=e.w; c.height=e.h;
+  const x = c.getContext('2d');
+  x.globalAlpha = e.fill.op/100;
+  x.translate(e.w/2,e.h/2); x.rotate(e.fill.rot*Math.PI/180);
+  const sc = Math.max(e.w/img.width, e.h/img.height) * (e.fill.scale/100) * 1.5;
+  x.drawImage(img, -img.width*sc/2, -img.height*sc/2, img.width*sc, img.height*sc);
+  e._fillCache = c.toDataURL(); e._fillKey = JSON.stringify([e.fill.rot,e.fill.scale,e.fill.op,e.w,e.h]);
+  return e._fillCache;
+}
+function textRenderCss(e){
+  const c = e.color;
+  switch(e.render){
+    case 'outline': return `color:transparent;-webkit-text-stroke:2px ${c};`;
+    case 'shadow':  return `color:${c};text-shadow:4px 4px 0 rgba(0,0,0,.45);`;
+    case 'neon':    return `color:${c};text-shadow:0 0 6px ${c},0 0 18px ${c},0 0 42px ${c};`;
+    case '3d':      return `color:${c};text-shadow:1px 1px 0 #0006,2px 2px 0 #0006,3px 3px 0 #0006,4px 4px 0 #0006,5px 5px 6px #0009;`;
+    default:        return `color:${c};`;
+  }
+}
+function renderPoster(){
+  const P = S.poster, el = $('#posterDoc');
+  el.style.cssText = `width:${P.w}px;height:${P.h}px;background:linear-gradient(${P.bg.angle}deg,${P.bg.c1},${P.bg.c2})`;
+  el.innerHTML = '';
+  if(P.bg.img){ const bi=document.createElement('img'); bi.src=P.bg.img;
+    bi.style.cssText=`position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:${P.bg.imgOp/100};pointer-events:none`;
+    el.appendChild(bi); }
+  for(const e of P.elements){
+    const d = document.createElement('div');
+    d.className = 'pelem'+(P.sel===e.id?' selected':''); d.dataset.id=e.id;
+    const fx = e.fx;
+    const filter = `saturate(${fx.sat}%) brightness(${fx.bri}%) contrast(${fx.con}%) sepia(${fx.sep}%) grayscale(${fx.gray}%)`;
+    let base = `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;transform:rotate(${e.rot}deg);`;
+    base += fx.borderW?`border:${fx.borderW}px ${fx.borderStyle} ${fx.borderC};`:'';
+    base += fx.radius?`border-radius:${fx.radius}px;`:'';
+    base += fx.shadow?`box-shadow:0 ${fx.shadow/2}px ${fx.shadow}px rgba(0,0,0,.55);`:'';
+    if(e.type==='image'){
+      d.style.cssText = base + `filter:${filter};overflow:hidden;`;
+      d.innerHTML = `<img src="${e.src}">`;
+    } else {
+      let txtCss = `font-family:'${e.font}';font-size:${e.size}px;font-weight:${e.bold?'700':'400'};text-align:${e.align};`;
+      const fb = fillBg(e);
+      if(fb){
+        txtCss += `background-image:url(${fb});background-size:100% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;`;
+        if(e.render==='outline') txtCss += `-webkit-text-stroke:1.5px ${e.color};`;
+      } else txtCss += textRenderCss(e);
+      d.style.cssText = base + `filter:${filter};`;
+      d.innerHTML = `<div class="ptxt" style="${txtCss}">${esc(e.txt)}</div>`;
+    }
+    d.innerHTML += '<div class="rsz"></div>';
+    el.appendChild(d);
+  }
+}
+
+/* ================= AFFICHE : interactions ================= */
+let drag=null;
+$('#posterDoc').addEventListener('pointerdown', ev=>{
+  if(ev.pointerType==='mouse' && ev.button!==0) return;
+  const pe = ev.target.closest('.pelem');
+  if(!pe){ S.poster.sel=null; renderPoster(); renderProps(); return; }
+  const e = S.poster.elements.find(x=>x.id==pe.dataset.id);
+  S.poster.sel = e.id; renderPoster(); renderProps();
+  // renderPoster a reconstruit le DOM : on retrouve la poignée au même endroit
+  const rsz = ev.target.classList.contains('rsz');
+  drag = {e, rsz, pid:ev.pointerId, sx:ev.clientX, sy:ev.clientY, ox:e.x, oy:e.y, ow:e.w, oh:e.h};
+  ev.preventDefault();
+});
+window.addEventListener('pointermove', ev=>{
+  if(!drag || ev.pointerId!==drag.pid) return;
+  const z = S.zoom, dx=(ev.clientX-drag.sx)/z, dy=(ev.clientY-drag.sy)/z;
+  if(drag.rsz){ drag.e.w=Math.max(30,Math.round(drag.ow+dx)); drag.e.h=Math.max(20,Math.round(drag.oh+dy)); }
+  else { drag.e.x=Math.round(drag.ox+dx); drag.e.y=Math.round(drag.oy+dy); }
+  renderPoster();
+  if(ev.cancelable) ev.preventDefault();
+},{passive:false});
+const endDrag = ()=>{ if(drag){ drag=null; renderProps(); } };
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+window.addEventListener('keydown', ev=>{
+  if(ev.key==='Delete' && S.tab==='poster' && S.poster.sel && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA'){
+    S.poster.elements = S.poster.elements.filter(e=>e.id!==S.poster.sel);
+    S.poster.sel=null; renderPoster(); renderProps();
+  }
+});
+
+/* ================= PANNEAU PROPRIÉTÉS ================= */
+function ctl(html){ return html; }
+function bindNum(id, obj, key, cb){ const el=$(id); if(!el)return;
+  el.oninput=()=>{ obj[key]=+el.value;
+    const base = id.endsWith('N') ? id.slice(0,-1) : id;
+    const sp=$(base+'_v'); if(sp) sp.textContent=el.value;
+    const other = id.endsWith('N') ? $(base) : $(id+'N'); if(other && other!==el) other.value=el.value;
+    cb&&cb(); }; }
+function bindVal(id, obj, key, cb){ const el=$(id); if(!el)return; el.oninput=()=>{ obj[key]=el.value; cb&&cb(); }; }
+
+function docStylePanel(docKey, rerender){
+  if(S.global.on) return `<p class="mini">Style global actif — modifiez-le dans le panneau de gauche, ou désactivez-le pour styler ce document indépendamment.</p>`;
+  const st = S.perDoc[docKey];
+  return `
+    <label>Thème</label>
+    <select id="pd_theme">
+      ${['holo','militaire','epure','artistic'].map(t=>`<option value="${t}" ${st.theme===t?'selected':''}>${{holo:'Holo / Sci-fi',militaire:'Militaire',epure:'Épuré',artistic:'Artistic'}[t]}</option>`).join('')}
+    </select>
+    <div class="row"><div><label>Primaire</label><input type="color" id="pd_p" value="${st.p}"></div>
+    <div><label>Secondaire</label><input type="color" id="pd_s" value="${st.s}"></div></div>
+    <label>Police titres</label><select id="pd_ft"></select>
+    <label>Police corps</label><select id="pd_fb"></select>`;
+}
+function bindDocStyle(docKey, rerender){
+  if(S.global.on) return;
+  const st=S.perDoc[docKey];
+  bindVal('#pd_theme',st,'theme',rerender); bindVal('#pd_p',st,'p',rerender); bindVal('#pd_s',st,'s',rerender);
+  fontOptions($('#pd_ft'),st.ft); fontOptions($('#pd_fb'),st.fb);
+  bindVal('#pd_ft',st,'ft',rerender); bindVal('#pd_fb',st,'fb',rerender);
+}
+
+function renderProps(){
+  const P = $('#props');
+  if(S.tab==='poster'){
+    const sel = S.poster.elements.find(e=>e.id===S.poster.sel);
+    P.innerHTML = `
+      <div class="section"><div class="panel-title">Affiche</div>
+        <div class="row"><div><label>Largeur</label><input type="number" id="pw" value="${S.poster.w}"></div>
+        <div><label>Hauteur</label><input type="number" id="ph" value="${S.poster.h}"></div></div>
+        <label>Fond — dégradé</label>
+        <div class="row"><input type="color" id="bg1" value="${S.poster.bg.c1}"><input type="color" id="bg2" value="${S.poster.bg.c2}"></div>
+        <label>Angle (<span id="bga_v">${S.poster.bg.angle}</span>°)</label><input type="range" id="bga" min="0" max="360" value="${S.poster.bg.angle}">
+        <label>Fond — image</label><input type="file" id="bgImgUp" accept="image/*">
+        <div id="bgImgOpts" class="${S.poster.bg.img?'':'hidden'}">
+          <label>Opacité de l'image (<span id="bgImgOp_v">${S.poster.bg.imgOp}</span>%)</label>
+          <input type="range" id="bgImgOp" min="5" max="100" value="${S.poster.bg.imgOp}">
+          <button class="warn" id="bgImgDel" style="width:100%;margin-top:6px">Retirer l'image de fond</button>
+        </div>
+        <div class="row" style="margin-top:10px"><button id="addTxt">+ Texte</button><button id="addImg">+ Image</button></div>
+        <input type="file" id="imgUp" accept="image/*" class="hidden">
+      </div>
+      <div class="section"><div class="panel-title">Éléments</div>
+        <div class="elem-list">${S.poster.elements.map(e=>
+          `<button data-el="${e.id}" class="${S.poster.sel===e.id?'sel':''}"><span>${e.type==='text'?'T · '+esc(e.txt.split('\n')[0]).slice(0,18):'IMG'}</span><span>#${e.id}</span></button>`).join('')||'<p class="mini">Aucun élément.</p>'}
+        </div>
+      </div>
+      ${sel?elemPanel(sel):''}`;
+    bindNum('#pw',S.poster,'w',renderPoster); bindNum('#ph',S.poster,'h',renderPoster);
+    bindVal('#bg1',S.poster.bg,'c1',renderPoster); bindVal('#bg2',S.poster.bg,'c2',renderPoster);
+    bindNum('#bga',S.poster.bg,'angle',renderPoster);
+    $('#bgImgUp').onchange=e=>{ const f=e.target.files[0]; if(!f)return;
+      const r=new FileReader(); r.onload=()=>{ S.poster.bg.img=r.result; renderPoster(); renderProps(); }; r.readAsDataURL(f); };
+    bindNum('#bgImgOp',S.poster.bg,'imgOp',renderPoster);
+    const bgd=$('#bgImgDel'); if(bgd) bgd.onclick=()=>{ S.poster.bg.img=null; renderPoster(); renderProps(); };
+    $('#addTxt').onclick=()=>{ const id=S.poster.nextId++;
+      S.poster.elements.push({id,type:'text',x:80,y:80,w:400,h:80,txt:'NOUVEAU TEXTE',font:styleFor('note').ft,size:36,color:'#ffffff',bold:true,align:'left',render:'normal',rot:0,fill:{data:null,rot:0,scale:100,op:100},fx:{borderW:0,borderC:'#ffffff',borderStyle:'solid',radius:0,shadow:0,sat:100,bri:100,con:100,sep:0,gray:0}});
+      S.poster.sel=id; renderPoster(); renderProps(); };
+    $('#addImg').onclick=()=>$('#imgUp').click();
+    $('#imgUp').onchange=e=>{ const f=e.target.files[0]; if(!f)return;
+      const r=new FileReader(); r.onload=()=>{ const id=S.poster.nextId++;
+        S.poster.elements.push({id,type:'image',x:100,y:100,w:300,h:200,src:r.result,rot:0,fx:{borderW:0,borderC:'#ffffff',borderStyle:'solid',radius:0,shadow:0,sat:100,bri:100,con:100,sep:0,gray:0}});
+        S.poster.sel=id; renderPoster(); renderProps(); }; r.readAsDataURL(f); };
+    $$('#props [data-el]').forEach(b=>b.onclick=()=>{ S.poster.sel=+b.dataset.el; renderPoster(); renderProps(); });
+    if(sel) bindElem(sel);
+  }
+  else if(S.tab==='note'){
+    P.innerHTML = `
+      <div class="section"><div class="panel-title">Style du document</div>${docStylePanel('note')}</div>
+      <div class="section"><div class="panel-title">Logo</div>
+        <div class="toggle-line"><input type="checkbox" id="nLogo" ${S.note.showLogo?'checked':''}><label for="nLogo">Afficher le logo</label></div></div>
+      <div class="section"><div class="panel-title">En-tête</div>
+        <label>Espace type/guilde ↔ titre (<span id="nGap_v">${S.note.headGap}</span> px)</label>
+        <div class="row"><input type="range" id="nGap" min="0" max="80" value="${S.note.headGap}" style="flex:3"><input type="number" id="nGapN" min="0" max="200" value="${S.note.headGap}" style="flex:1"></div>
+      </div>
+      <div class="section"><div class="panel-title">Sections</div>
+        ${S.note.sections.map((s,i)=>`
+          <div class="toggle-line"><input type="checkbox" id="ns${i}" ${s.on?'checked':''}><label for="ns${i}">${esc(s.lab)}</label></div>
+          <div id="nsb${i}" class="${s.on?'':'hidden'}" style="margin:0 0 10px">
+            <input id="nsl${i}" value="${esc(s.lab)}" style="margin-bottom:4px">
+            <textarea id="nst${i}" rows="3">${esc(s.txt)}</textarea>
+          </div>`).join('')}
+      </div>`;
+    bindDocStyle('note', ()=>{renderNote();renderProps();});
+    bindNum('#nGap',S.note,'headGap',renderNote); bindNum('#nGapN',S.note,'headGap',renderNote);
+    $('#nLogo').onchange=e=>{S.note.showLogo=e.target.checked;renderNote();};
+    S.note.sections.forEach((s,i)=>{
+      $('#ns'+i).onchange=e=>{s.on=e.target.checked;$('#nsb'+i).classList.toggle('hidden',!s.on);renderNote();};
+      bindVal('#nsl'+i,s,'lab',renderNote); bindVal('#nst'+i,s,'txt',renderNote);
+    });
+  }
+  else if(S.tab==='form'){
+    P.innerHTML = `
+      <div class="section"><div class="panel-title">Style du document</div>${docStylePanel('form')}</div>
+      <div class="section"><div class="panel-title">Contenu</div>
+        <label>Texte d'introduction</label><textarea id="fIntro" rows="2">${esc(S.form.intro)}</textarea>
+        <label>Limite de participants (vide = aucune)</label><input id="fLimit" type="number" value="${esc(S.form.limit)}">
+        <label>URL du QR code (vide = aucun)</label><input id="fQr" value="${esc(S.form.qr)}" placeholder="https://…">
+        <label>Espace type/guilde ↔ titre (<span id="fGap_v">${S.form.headGap}</span> px)</label>
+        <div class="row"><input type="range" id="fGap" min="0" max="80" value="${S.form.headGap}" style="flex:3"><input type="number" id="fGapN" min="0" max="200" value="${S.form.headGap}" style="flex:1"></div>
+      </div>
+      <div class="section"><div class="panel-title">Champs</div>
+        ${S.form.fields.map((f,i)=>`
+          <div class="toggle-line"><input type="checkbox" id="ff${i}" ${f.on?'checked':''}><label for="ff${i}">${esc(f.lab)}</label></div>
+          <input id="ffl${i}" value="${esc(f.lab)}" class="${f.on?'':'hidden'}" style="margin-bottom:6px">`).join('')}
+        <button id="ffAdd" style="width:100%;margin-top:6px">+ Ajouter un champ</button>
+      </div>`;
+    bindDocStyle('form', ()=>{renderForm();renderProps();});
+    bindVal('#fIntro',S.form,'intro',renderForm); bindVal('#fLimit',S.form,'limit',renderForm); bindVal('#fQr',S.form,'qr',renderForm);
+    bindNum('#fGap',S.form,'headGap',renderForm); bindNum('#fGapN',S.form,'headGap',renderForm);
+    S.form.fields.forEach((f,i)=>{
+      $('#ff'+i).onchange=e=>{f.on=e.target.checked;renderForm();renderProps();};
+      bindVal('#ffl'+i,f,'lab',renderForm);
+    });
+    $('#ffAdd').onclick=()=>{ S.form.fields.push({k:'c'+Date.now(),lab:'Nouveau champ',on:true,box:false}); renderForm(); renderProps(); };
+  }
+  else { P.innerHTML = `<div class="section"><div class="panel-title">Inscrits</div><p class="mini">Saisissez ici les réponses reçues (Discord, en jeu…) puis exportez-les en CSV ou JSON.</p></div>`; }
+}
+
+function elemPanel(e){
+  const isTxt = e.type==='text';
+  return `<div class="section"><div class="panel-title">Élément #${e.id}</div>
+    ${isTxt?`
+      <label>Texte</label><textarea id="e_txt" rows="2">${esc(e.txt)}</textarea>
+      <label>Police</label><select id="e_font"></select>
+      <div class="row"><div><label>Taille</label><input type="number" id="e_size" value="${e.size}"></div>
+      <div><label>Couleur</label><input type="color" id="e_color" value="${e.color}"></div></div>
+      <div class="row"><div><label>Rendu</label><select id="e_render">
+        ${['normal','outline','shadow','neon','3d'].map(r=>`<option ${e.render===r?'selected':''}>${r}</option>`).join('')}</select></div>
+      <div><label>Alignement</label><select id="e_align">
+        ${['left','center','right'].map(a=>`<option ${e.align===a?'selected':''}>${a}</option>`).join('')}</select></div></div>
+      <div class="toggle-line"><input type="checkbox" id="e_bold" ${e.bold?'checked':''}><label for="e_bold">Gras</label></div>
+      <div class="hr"></div>
+      <div class="panel-title">Image de remplissage</div>
+      <input type="file" id="e_fillUp" accept="image/*">
+      <div class="${e.fill.data?'':'hidden'}" id="e_fillOpts">
+        <label>Rotation (<span id="e_frot_v">${e.fill.rot}</span>°)</label>
+        <div class="row"><input type="range" id="e_frot" min="0" max="360" value="${e.fill.rot}" style="flex:3"><input type="number" id="e_frotN" min="0" max="360" value="${e.fill.rot}" style="flex:1"></div>
+        <label>Zoom (<span id="e_fscale_v">${e.fill.scale}</span>%)</label><input type="range" id="e_fscale" min="20" max="400" value="${e.fill.scale}">
+        <label>Opacité (<span id="e_fop_v">${e.fill.op}</span>%)</label><input type="range" id="e_fop" min="5" max="100" value="${e.fill.op}">
+        <button class="warn" id="e_fillDel" style="width:100%;margin-top:6px">Retirer le remplissage</button>
+      </div>`:''}
+    <div class="hr"></div>
+    <label>Rotation élément (<span id="e_rot_v">${e.rot}</span>°)</label>
+    <div class="row"><input type="range" id="e_rot" min="-180" max="180" value="${e.rot}" style="flex:3"><input type="number" id="e_rotN" min="-180" max="180" value="${e.rot}" style="flex:1"></div>
+    <div class="row"><div><label>Bordure (px)</label><input type="number" id="e_bw" value="${e.fx.borderW}"></div>
+    <div><label>Couleur</label><input type="color" id="e_bc" value="${e.fx.borderC}"></div></div>
+    <div class="row"><div><label>Style</label><select id="e_bs">${['solid','dashed','dotted','double','ridge'].map(s=>`<option ${e.fx.borderStyle===s?'selected':''}>${s}</option>`).join('')}</select></div>
+    <div><label>Arrondi</label><input type="number" id="e_rad" value="${e.fx.radius}"></div></div>
+    <label>Ombre portée (<span id="e_sh_v">${e.fx.shadow}</span>)</label><input type="range" id="e_sh" min="0" max="60" value="${e.fx.shadow}">
+    <div class="hr"></div><div class="panel-title">Filtres</div>
+    <label>Saturation (<span id="e_sat_v">${e.fx.sat}</span>%)</label><input type="range" id="e_sat" min="0" max="300" value="${e.fx.sat}">
+    <label>Luminosité (<span id="e_bri_v">${e.fx.bri}</span>%)</label><input type="range" id="e_bri" min="20" max="250" value="${e.fx.bri}">
+    <label>Contraste (<span id="e_con_v">${e.fx.con}</span>%)</label><input type="range" id="e_con" min="20" max="250" value="${e.fx.con}">
+    <label>Sépia (<span id="e_sep_v">${e.fx.sep}</span>%)</label><input type="range" id="e_sep" min="0" max="100" value="${e.fx.sep}">
+    <label>Noir & blanc (<span id="e_gray_v">${e.fx.gray}</span>%)</label><input type="range" id="e_gray" min="0" max="100" value="${e.fx.gray}">
+    <div class="hr"></div>
+    <label>Superposition</label>
+    <div class="row"><button id="e_zup">▲ Avancer</button><button id="e_zdn">▼ Reculer</button></div>
+    <div class="row" style="margin-top:6px"><button id="e_dup">Dupliquer</button><button class="warn" id="e_del">Supprimer</button></div>
+  </div>`;
+}
+function bindElem(e){
+  const rp=()=>{e._fillCache=null;renderPoster();};
+  if(e.type==='text'){
+    bindVal('#e_txt',e,'txt',rp);
+    fontOptions($('#e_font'),e.font); bindVal('#e_font',e,'font',rp);
+    bindNum('#e_size',e,'size',rp); bindVal('#e_color',e,'color',rp);
+    bindVal('#e_render',e,'render',rp); bindVal('#e_align',e,'align',rp);
+    $('#e_bold').onchange=ev=>{e.bold=ev.target.checked;rp();};
+    $('#e_fillUp').onchange=ev=>{ const f=ev.target.files[0]; if(!f)return;
+      const r=new FileReader(); r.onload=()=>{ e.fill.data=r.result; e._fillImg=new Image();
+        e._fillImg.onload=()=>{e._fillCache=null;renderPoster();}; e._fillImg.src=r.result;
+        $('#e_fillOpts').classList.remove('hidden'); }; r.readAsDataURL(f); };
+    bindNum('#e_frot',e.fill,'rot',rp); bindNum('#e_fscale',e.fill,'scale',rp); bindNum('#e_fop',e.fill,'op',rp);
+    const fd=$('#e_fillDel'); if(fd) fd.onclick=()=>{ e.fill.data=null; e._fillImg=null; e._fillCache=null; renderPoster(); renderProps(); };
+  }
+  bindNum('#e_rot',e,'rot',rp); bindNum('#e_rotN',e,'rot',rp);
+  if(e.type==='text'){ bindNum('#e_frotN',e.fill,'rot',rp); }
+  $('#e_zup').onclick=()=>{ const a=S.poster.elements,i=a.indexOf(e); if(i<a.length-1){ [a[i],a[i+1]]=[a[i+1],a[i]]; renderPoster(); renderProps(); } };
+  $('#e_zdn').onclick=()=>{ const a=S.poster.elements,i=a.indexOf(e); if(i>0){ [a[i],a[i-1]]=[a[i-1],a[i]]; renderPoster(); renderProps(); } };
+  bindNum('#e_bw',e.fx,'borderW',rp); bindVal('#e_bc',e.fx,'borderC',rp); bindVal('#e_bs',e.fx,'borderStyle',rp); bindNum('#e_rad',e.fx,'radius',rp);
+  bindNum('#e_sh',e.fx,'shadow',rp);
+  bindNum('#e_sat',e.fx,'sat',rp); bindNum('#e_bri',e.fx,'bri',rp); bindNum('#e_con',e.fx,'con',rp);
+  bindNum('#e_sep',e.fx,'sep',rp); bindNum('#e_gray',e.fx,'gray',rp);
+  $('#e_dup').onclick=()=>{ const c=JSON.parse(JSON.stringify(e)); c.id=S.poster.nextId++; c.x+=24; c.y+=24;
+    delete c._fillCache; S.poster.elements.push(c);
+    if(c.fill&&c.fill.data){c._fillImg=new Image();c._fillImg.src=c.fill.data;}
+    S.poster.sel=c.id; renderPoster(); renderProps(); };
+  $('#e_del').onclick=()=>{ S.poster.elements=S.poster.elements.filter(x=>x.id!==e.id); S.poster.sel=null; renderPoster(); renderProps(); };
+}
+
+/* ================= PARTICIPANTS ================= */
+function renderParts(){
+  const tb = $('#partsTable tbody'); tb.innerHTML='';
+  S.participants.forEach((p,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = ['nom','pseudo','role','ship','com'].map(k=>`<td><input data-k="${k}" value="${esc(p[k]||'')}"></td>`).join('')
+      + `<td><button class="warn" data-del="${i}" style="padding:2px 8px">✕</button></td>`;
+    tr.querySelectorAll('input').forEach(inp=>inp.oninput=()=>{p[inp.dataset.k]=inp.value;updCount();});
+    tr.querySelector('[data-del]').onclick=()=>{S.participants.splice(i,1);renderParts();};
+    tb.appendChild(tr);
+  });
+  updCount();
+}
+function updCount(){
+  const lim = S.form.limit?` / ${S.form.limit} places`:'';
+  $('#partsCount').textContent = `${S.participants.length} inscrit(s)${lim}`;
+  if(S.form.limit && S.participants.length > +S.form.limit) $('#partsCount').style.color='var(--danger)';
+  else $('#partsCount').style.color='';
+}
+$('#partAdd').onclick=()=>{S.participants.push({nom:'',pseudo:'',role:'',ship:'',com:''});renderParts();};
+function dl(name, content, mime){
+  const a=document.createElement('a');
+  a.href = content.startsWith('data:')?content:URL.createObjectURL(new Blob([content],{type:mime}));
+  a.download=name; a.click();
+}
+$('#partCsv').onclick=()=>{
+  const rows=[['Nom','Pseudo ingame','Rôle','Vaisseau','Commentaires'],
+    ...S.participants.map(p=>[p.nom,p.pseudo,p.role,p.ship,p.com])];
+  const csv=rows.map(r=>r.map(c=>`"${(c||'').replace(/"/g,'""')}"`).join(';')).join('\n');
+  dl(`inscrits-${S.meta.event.replace(/\s+/g,'_')}.csv`,'\ufeff'+csv,'text/csv');
+};
+$('#partJson').onclick=()=>dl(`inscrits-${S.meta.event.replace(/\s+/g,'_')}.json`,JSON.stringify(S.participants,null,2),'application/json');
+
+/* ================= EXPORT ================= */
+function currentDocEl(){ return {poster:$('#posterDoc'),note:$('#noteDoc'),form:$('#formDoc')}[S.tab]; }
+async function snap(el){
+  let scale = (+$('#expDpi').value)/96;
+  if(IS_MOBILE){
+    // Safari iOS plafonne la taille des canvas (~16M px) : on limite pour éviter un plantage mémoire
+    const maxScale = Math.sqrt(12e6/((el.offsetWidth*el.offsetHeight)||1));
+    scale = Math.min(scale, Math.max(1, maxScale));
+  }
+  const z = S.zoom; setZoom(1); S.poster.sel=null; if(S.tab==='poster')renderPoster();
+  await new Promise(r=>setTimeout(r,80));
+  const canvas = await html2canvas(el,{scale,useCORS:true,backgroundColor:null,logging:false});
+  setZoom(z);
+  return canvas;
+}
+$('#expPng').onclick=async()=>{
+  if(S.tab==='parts'){alert('Sélectionnez un document (Affiche, Instructions ou Formulaire).');return;}
+  const c = await snap(currentDocEl());
+  dl(`${S.tab}-${S.meta.event.replace(/\s+/g,'_')}.png`, c.toDataURL('image/png'));
+};
+function canvasToPdf(canvases, name){
+  const {jsPDF} = window.jspdf;
+  let pdf=null;
+  canvases.forEach((c,i)=>{
+    const wmm=c.width*25.4/(+$('#expDpi').value), hmm=c.height*25.4/(+$('#expDpi').value);
+    const o = wmm>hmm?'l':'p';
+    if(!pdf) pdf=new jsPDF({orientation:o,unit:'mm',format:[wmm,hmm]});
+    else pdf.addPage([wmm,hmm],o);
+    pdf.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,wmm,hmm);
+  });
+  pdf.save(name);
+}
+$('#expPdf').onclick=async()=>{
+  if(S.tab==='parts'){alert('Sélectionnez un document.');return;}
+  const c = await snap(currentDocEl());
+  canvasToPdf([c], `${S.tab}-${S.meta.event.replace(/\s+/g,'_')}.pdf`);
+};
+$('#expAllPdf').onclick=async()=>{
+  const prev=S.tab, cs=[];
+  for(const t of ['poster','note','form']){ setTab(t); await new Promise(r=>setTimeout(r,120)); cs.push(await snap(currentDocEl())); }
+  setTab(prev);
+  canvasToPdf(cs, `annonce-${S.meta.event.replace(/\s+/g,'_')}.pdf`);
+};
+
+/* ================= TEMPLATES JSON ================= */
+$('#tplSave').onclick=()=>{
+  const data = {
+    _meta:{app:'ops-broadcast',version:1,createdAt:new Date().toISOString(),
+      event:S.meta.event,type:S.meta.type,guild:S.meta.guild},
+    state:stripState()
+  };
+  dl(`template-${S.meta.event.replace(/\s+/g,'_')}.json`, JSON.stringify(data,null,1),'application/json');
+};
+$('#tplLoadBtn').onclick=()=>$('#tplLoad').click();
+$('#tplLoad').onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{ try{
+      const d=JSON.parse(r.result);
+      applyState(d.state||d);
+    }catch(err){ alert('Template invalide.'); } };
+  r.readAsText(f);
+};
+
+/* ================= GALERIE DE TEMPLATES ================= */
+const GALLERY = {
+  'assaut-militaire': { style:{theme:'militaire',p:'#6B7A3F',s:'#B0322A',ft:'Black Ops One',fb:'Saira Condensed'},
+    bg:{c1:'#232819',c2:'#0D0F08',angle:180}, titleColor:'#E3DCC0', titleRender:'shadow', subColor:'#D9903F' },
+  'heist-neon': { style:{theme:'holo',p:'#C84DFF',s:'#3AF2C8',ft:'Orbitron',fb:'Rajdhani'},
+    bg:{c1:'#12041F',c2:'#04141A',angle:140}, titleColor:'#C84DFF', titleRender:'neon', subColor:'#3AF2C8' },
+  'course-nova': { style:{theme:'artistic',p:'#FF5A3C',s:'#FFC53C',ft:'Bebas Neue',fb:'Oswald'},
+    bg:{c1:'#1A0A08',c2:'#3C120A',angle:20}, titleColor:'#FFC53C', titleRender:'3d', subColor:'#FFFFFF' },
+  'exploration-epure': { style:{theme:'epure',p:'#2E6E8E',s:'#8FB6C6',ft:'Michroma',fb:'Inter'},
+    bg:{c1:'#0C1A22',c2:'#274B5C',angle:200}, titleColor:'#DFF1F8', titleRender:'normal', subColor:'#8FB6C6' }
+};
+$('#galApply').onclick=()=>{
+  const g=GALLERY[$('#galSel').value]; if(!g) return;
+  Object.assign(S.global, g.style);
+  S.perDoc.note={...g.style}; S.perDoc.form={...g.style};
+  Object.assign(S.poster.bg, g.bg);
+  const txts=S.poster.elements.filter(e=>e.type==='text');
+  if(txts[0]){ txts[0].font=g.style.ft; txts[0].color=g.titleColor; txts[0].render=g.titleRender; txts[0]._fillCache=null; }
+  txts.slice(1).forEach(t=>{ t.font=g.style.fb; t.color=g.subColor; t._fillCache=null; });
+  syncInputs(); renderAll(); renderProps();
+};
+
+/* ================= HISTORIQUE ================= */
+let HIST=[];
+function stripState(){ return JSON.parse(JSON.stringify(S,(k,v)=>k.startsWith('_')?undefined:v)); }
+function applyState(st){
+  Object.assign(S, st); S.zoom=S.zoom||.7;
+  S.poster.elements.forEach(el=>{ if(el.fill&&el.fill.data){el._fillImg=new Image();el._fillImg.onload=()=>renderPoster();el._fillImg.src=el.fill.data;} });
+  syncInputs(); renderAll(); renderParts(); setTab(S.tab||'poster');
+}
+function histLoad(){ try{ HIST=JSON.parse(localStorage.getItem('opsbc_hist')||'[]'); }catch(e){ HIST=[]; } renderHist(); }
+function histSave(){ try{ localStorage.setItem('opsbc_hist',JSON.stringify(HIST)); }
+  catch(e){ alert('Historique trop volumineux pour le stockage du navigateur — il sera conservé le temps de la session. Pensez à exporter en template JSON.'); } }
+function renderHist(){
+  const el=$('#histList');
+  el.innerHTML = HIST.length ? HIST.map((x,i)=>
+    `<button data-h="${i}"><span>${esc(x.event)}<br><span class="mini">${esc(x.type)} — ${new Date(x.at).toLocaleDateString('fr-FR')}</span></span><span data-hx="${i}" style="color:var(--danger);padding:0 4px">✕</span></button>`).join('')
+    : '<p class="mini">Aucun événement archivé.</p>';
+  el.querySelectorAll('[data-h]').forEach(b=>b.onclick=ev=>{
+    const hx=ev.target.dataset.hx;
+    if(hx!==undefined){ if(confirm('Supprimer cette archive ?')){ HIST.splice(+hx,1); histSave(); renderHist(); } return; }
+    applyState(JSON.parse(HIST[+b.dataset.h].json));
+  });
+}
+$('#histArch').onclick=()=>{
+  HIST.unshift({event:S.meta.event||'Sans titre', type:S.meta.type||'', at:Date.now(), json:JSON.stringify(stripState())});
+  histSave(); renderHist();
+};
+
+/* ================= NAV, ZOOM, SYNC ================= */
+function setTab(t){
+  S.tab=t;
+  $$('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+  $('#posterDoc').classList.toggle('hidden',t!=='poster');
+  $('#noteDoc').classList.toggle('hidden',t!=='note');
+  $('#formDoc').classList.toggle('hidden',t!=='form');
+  $('#partsView').classList.toggle('hidden',t!=='parts');
+  renderAll(); renderProps();
+  if(isNarrow()) fitZoom();
+}
+$$('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+function setZoom(z){
+  S.zoom=Math.min(2,Math.max(.2,z));
+  ['posterDoc','noteDoc','formDoc'].forEach(id=>{ $('#'+id).style.transform=`scale(${S.zoom})`; });
+  $('#zoomVal').textContent=Math.round(S.zoom*100)+'%';
+}
+$('#zoomIn').onclick=()=>setZoom(S.zoom+.1);
+$('#zoomOut').onclick=()=>setZoom(S.zoom-.1);
+
+/* ---- Tiroirs mobiles ---- */
+function updDrawerBg(){ $('#drawerBg').classList.toggle('show',
+  $('#sidebar').classList.contains('open') || $('#props').classList.contains('open')); }
+$('#mobLeft').onclick=()=>{ $('#sidebar').classList.toggle('open'); $('#props').classList.remove('open'); updDrawerBg(); };
+$('#mobRight').onclick=()=>{ $('#props').classList.toggle('open'); $('#sidebar').classList.remove('open'); updDrawerBg(); };
+$('#drawerBg').onclick=()=>{ $('#sidebar').classList.remove('open'); $('#props').classList.remove('open'); updDrawerBg(); };
+
+/* ---- Zoom initial adapté à l'écran ---- */
+function fitZoom(){
+  if(!isNarrow()) return;
+  const w = S.tab==='poster' ? S.poster.w : 794;
+  setZoom(Math.min(1, Math.max(.2, (window.innerWidth-24)/w)));
+}
+let rszT=null;
+window.addEventListener('resize', ()=>{ if(isNarrow()){ clearTimeout(rszT); rszT=setTimeout(fitZoom,150); } });
+window.addEventListener('orientationchange', ()=>setTimeout(fitZoom,250));
+
+function renderAll(){ renderPoster(); renderNote(); renderForm(); }
+function syncInputs(){
+  $('#mEvent').value=S.meta.event; $('#mType').value=S.meta.type; $('#mGuild').value=S.meta.guild;
+  $('#gsOn').checked=S.global.on; $('#gsTheme').value=S.global.theme;
+  $('#gsP').value=S.global.p; $('#gsS').value=S.global.s;
+  fontOptions($('#gsFT'),S.global.ft); fontOptions($('#gsFB'),S.global.fb);
+  $('#gsPanel').style.display=S.global.on?'':'none'; $('#gsOffMsg').style.display=S.global.on?'none':'';
+  $('#logoOpts').classList.toggle('hidden',!S.logo.data);
+  $('#logoSize').value=S.logo.size; $('#logoPos').value=S.logo.pos;
+  const lsv=$('#logoSize_v'); if(lsv) lsv.textContent=S.logo.size;
+}
+
+/* ================= BINDINGS GLOBAUX ================= */
+bindVal('#mEvent',S.meta,'event',renderAll); bindVal('#mType',S.meta,'type',renderAll); bindVal('#mGuild',S.meta,'guild',renderAll);
+$('#gsOn').onchange=e=>{ S.global.on=e.target.checked;
+  if(!S.global.on){ S.perDoc.note={...S.global,on:undefined}; S.perDoc.form={...S.global,on:undefined}; }
+  syncInputs(); renderAll(); renderProps(); };
+bindVal('#gsTheme',S.global,'theme',renderAll); bindVal('#gsP',S.global,'p',renderAll); bindVal('#gsS',S.global,'s',renderAll);
+bindVal('#gsFT',S.global,'ft',renderAll); bindVal('#gsFB',S.global,'fb',renderAll);
+$('#logoUp').onchange=e=>{ const f=e.target.files[0]; if(!f)return;
+  const r=new FileReader(); r.onload=()=>{ S.logo.data=r.result; syncInputs(); renderAll(); }; r.readAsDataURL(f); };
+bindNum('#logoSize',S.logo,'size',renderAll); bindVal('#logoPos',S.logo,'pos',renderAll);
+$('#logoDel').onclick=()=>{ S.logo.data=null; $('#logoUp').value=''; syncInputs(); renderAll(); };
+
+/* ================= INIT ================= */
+syncInputs(); if(isNarrow()){ setZoom(.5); } else { setZoom(.7); }
+setTab('poster'); renderParts(); histLoad();
+if(isNarrow()) fitZoom();
+document.fonts.ready.then(()=>renderAll());
+</script>
+</body>
+</html>
